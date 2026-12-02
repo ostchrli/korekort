@@ -1066,11 +1066,7 @@ body.scanOn .hpill{ opacity:0; pointer-events:none; }
     }else{de.removeAttribute('data-land');}
   }
   fit();
-  function fitN(){fit();[60,150,300,600,1000].forEach(function(t){setTimeout(fit,t);});}
-  window.addEventListener('resize',fit);window.addEventListener('orientationchange',fitN);
-  try{screen.orientation.addEventListener('change',fitN);}catch(e){}
-  try{window.matchMedia('(orientation:landscape)').addListener(fitN);}catch(e){}
-  window.addEventListener('pageshow',fitN);document.addEventListener('visibilitychange',fit);
+  window.addEventListener('resize',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,60);fit();});
 })();
 </script>
 <script>
