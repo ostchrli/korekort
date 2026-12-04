@@ -266,7 +266,8 @@
   .crown, .title { z-index:7; }
   .kpill { display:none !important; }
   .sview { background:#000; overflow:hidden; }
-  .sview video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:transparent; }
+  .sview video { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; background:#000; opacity:0; transition:opacity .12s ease; }
+  .sview video.rdy { opacity:1; }
   .stop { position:absolute; left:0; right:0; top:7.4%; text-align:center; color:rgba(255,255,255,.88); font-size:4.1cqw; font-weight:400; letter-spacing:.01em; text-shadow:0 1px 6px rgba(0,0,0,.25); }
   .sico { overflow:visible; position:absolute; left:50%; top:12.2%; height:8.6cqw; width:auto; transform:translateX(-50%); }
   .sico-phone { animation:kkPhone 5.2s infinite; }
@@ -494,20 +495,50 @@ body.scanOn .hpill{ opacity:0; pointer-events:none; }
   <div class="zfoot"><div><div class="zlab">NAVN</div><div class="zval" id="zName"></div></div><div style="text-align:right"><div class="zlab">ALDER</div><div class="zval" id="zAge"></div></div></div>
 </div>
 <script>
-  var sVid=document.getElementById('sVideo'),camStream=null;
+  var sVid=document.getElementById('sVideo'),camStream=null,camStopT=null,camTok=0;
+  function camFit(){
+    var vw=sVid.videoWidth,vh=sVid.videoHeight,box=document.getElementById('sview'),cw=box.clientWidth,ch=box.clientHeight;
+    if(!vw||!vh||!cw||!ch)return false;
+    var sc=Math.max(cw/vw,ch/vh),w=Math.ceil(vw*sc)+2,h=Math.ceil(vh*sc)+2;
+    sVid.style.width=w+'px';sVid.style.height=h+'px';sVid.style.left=Math.round((cw-w)/2)+'px';sVid.style.top=Math.round((ch-h)/2)+'px';
+    return true;
+  }
+  function camReveal(){
+    var tok=camTok,n=0;
+    function done(){if(tok===camTok&&camFit())sVid.classList.add('rdy');}
+    function tick(){if(tok!==camTok)return;
+      if(camFit()&&!sVid.paused){n++;}
+      if(n>=3){done();return;}
+      if(sVid.requestVideoFrameCallback)sVid.requestVideoFrameCallback(tick);else setTimeout(tick,60);}
+    tick();setTimeout(done,1500);
+  }
+  ['loadedmetadata','resize','playing'].forEach(function(ev){sVid.addEventListener(ev,camFit);});
+  window.addEventListener('resize',function(){if(camStream)camFit();});
   function startCam(){
-    if(camStream||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+    if(camStopT){clearTimeout(camStopT);camStopT=null;}
+    if(camStream){camFit();var p0=sVid.play&&sVid.play();if(p0&&p0.catch)p0.catch(function(){});if(!sVid.classList.contains('rdy'))camReveal();return;}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+    sVid.classList.remove('rdy');var tok=++camTok;
     try{
       navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(st){
-        if(!document.getElementById('sview').classList.contains('open')){st.getTracks().forEach(function(t){t.stop();});return;}
+        if(tok!==camTok||!document.getElementById('sview').classList.contains('open')){st.getTracks().forEach(function(t){t.stop();});return;}
         camStream=st;sVid.srcObject=st;var pl=sVid.play&&sVid.play();if(pl&&pl.catch)pl.catch(function(){});
+        camReveal();
       }).catch(function(){});
     }catch(e){}
   }
-  function stopCam(){
+  function stopCamNow(){
+    camTok++;if(camStopT){clearTimeout(camStopT);camStopT=null;}
+    sVid.classList.remove('rdy');
     if(camStream){camStream.getTracks().forEach(function(t){t.stop();});camStream=null;}
     try{sVid.srcObject=null;}catch(e){}
   }
+  function stopCam(){
+    if(camStopT)return;
+    if(!camStream){camTok++;return;}
+    camStopT=setTimeout(function(){camStopT=null;if(!document.getElementById('sview').classList.contains('open'))stopCamNow();},4000);
+  }
+  document.addEventListener('visibilitychange',function(){if(document.hidden&&camStream&&!document.getElementById('sview').classList.contains('open'))stopCamNow();});
   var tabs = document.querySelectorAll('.tab');
   tabs.forEach(function (t) {
     t.addEventListener('click', function () {
